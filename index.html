@@ -3,23 +3,91 @@
 <head>
 <meta charset="utf-8">
 <script>
-/* ==================== 設定區 ==================== */
+/* ==================== 設定區 ＋ 自動換新版 ====================
+   這一段獨立放在最前面：後面的程式就算出錯，這段也會照常每 30 秒檢查新版。 */
 const COMPANY = "拓昶貿易股份有限公司";
-const BOARD = "olive-trading-9v9k";          // 看板代號：英文名稱 + 4 碼隨機
-const METRICS = [
-  { id: "m1", name: "應收帳款逾期 60 天以上金額", unit: "萬元", target: 0, red: 100, higherBetter: false },
-  { id: "m2", name: "45 天以上沒下單的主力客戶", unit: "家",   target: 0, red: 2,   higherBetter: false },
-  { id: "m3", name: "延誤中的訂單",               unit: "筆",   target: 0, red: 3,   higherBetter: false }
+const APP_NAME = "KPI看板";
+const BOARD = "olive-trading-erc8";          // 看板代號：英文名稱 + 4 碼隨機（第 2 版換新，舊資料不會混進來）
+const APP_VERSION = "4";
+const DEFAULT_KPIS = [                        // 第一次打開時自動建立的 KPI：項目取自 KPI.xlsx 欄位 B；目標（target）與實績（actual）＝F 欄「目標／實績」1–10 月平均
+                                              // 紅燈線（red）＝目標：沒達到目標就亮紅燈（之後可在「KPI 設定」頁修改）
+  { name: "業績達成率",                     unit: "萬元",  target: 2027.8, red: 2027.8, actual: 1761.68,  higherBetter: true,  owner: "" },
+  { name: "新客戶開發",                     unit: "家",    target: 14,     red: 14,     actual: 9.5,      higherBetter: true,  owner: "" },
+  { name: "A級有效客戶",                    unit: "家",    target: 30,     red: 30,     actual: 34.6,     higherBetter: true,  owner: "" },
+  { name: "外部失敗成本",                   unit: "‰",     target: 0.5,    red: 0.5,    actual: 0.89,     higherBetter: false, owner: "" },
+  { name: "新品項推廣（水洗標:240+TIJ:360+彩色UV:1200+拓昶1號:600）", unit: "萬元", target: 2400, red: 2400, actual: 117.7, higherBetter: true, owner: "" },
+  { name: "退貨率管理",                     unit: "萬元",  target: 250,    red: 250,    actual: 189.69,   higherBetter: false, owner: "" },
+  { name: "金箔售價比",                     unit: "%",     target: 100,    red: 100,    actual: 104.14,   higherBetter: true,  owner: "" },
+  { name: "標識耗材售價比(UV油墨 TTR TTO)", unit: "%",     target: 100,    red: 100,    actual: 118.51,   higherBetter: true,  owner: "" },
+  { name: "設備售價比",                     unit: "%",     target: 100,    red: 100,    actual: 89.65,    higherBetter: true,  owner: "" },
+  { name: "直客平均裝機時間",               unit: "天",    target: 45,     red: 45,     actual: 0.11,     higherBetter: false, owner: "" },
+  { name: "維修異常",                       unit: "件",    target: 2,      red: 2,      actual: 4.11,     higherBetter: false, owner: "" },
+  { name: "TQ倉異常未開銷貨單",             unit: "件",    target: 0,      red: 0,      actual: 2.1,      higherBetter: false, owner: "" },
+  { name: "國外採購費用降低",               unit: "%",     target: 8.5,    red: 8.5,    actual: 8.06,     higherBetter: false, owner: "" },
+  { name: "原料不良IQC結案率",              unit: "%",     target: 80,     red: 80,     actual: 61.2,     higherBetter: true,  owner: "" },
+  { name: "明星商品缺料率",                 unit: "%",     target: 0,      red: 0,      actual: 1.41,     higherBetter: false, owner: "" },
+  { name: "關愛倉存貨金額",                 unit: "%",     target: 2,      red: 2,      actual: 2.91,     higherBetter: false, owner: "" },
+  { name: "呆滯倉存貨金額",                 unit: "萬元",  target: 500,    red: 500,                      higherBetter: false, owner: "" },  // Excel 沒有數字，先用範例
+  { name: "總庫存周轉天數",                 unit: "天",    target: 100,    red: 100,    actual: 179.2,    higherBetter: false, owner: "" },
+  { name: "OEE",                            unit: "%",     target: 85,     red: 85,     actual: 83.43,    higherBetter: true,  owner: "" },
+  { name: "人均產值",                       unit: "m²",    target: 72900,  red: 72900,  actual: 63755.33, higherBetter: true,  owner: "" },
+  { name: "廠務自責數IPQC",                 unit: "%",     target: 0.2,    red: 0.2,    actual: 0.29,     higherBetter: false, owner: "" },
+  { name: "應收賬款周轉天數",               unit: "天",    target: 66,     red: 66,     actual: 74.5,     higherBetter: false, owner: "" },
+  { name: "淨利率降低(內部參考)",           unit: "%",     target: 3,      red: 3,      actual: 1.42,     higherBetter: false, owner: "" },
+  { name: "逾期賬款率",                     unit: "%",     target: 18,     red: 18,     actual: 14.63,    higherBetter: false, owner: "" },
+  { name: "費用率控管(內部參考)",           unit: "%",     target: 23,     red: 23,     actual: 33.86,    higherBetter: false, owner: "" },
+  { name: "呆帳比率",                       unit: "‰",     target: 2.4,    red: 2.4,    actual: 3.59,     higherBetter: false, owner: "" },
+  { name: "專案完成率",                     unit: "項",    target: 19,     red: 19,     actual: 0,        higherBetter: true,  owner: "" },
+  { name: "異常單結案率",                   unit: "%",     target: 100,    red: 100,    actual: 0,        higherBetter: true,  owner: "" },
+  { name: "數位優化率",                     unit: "項",    target: 2,      red: 2,      actual: 1.7,      higherBetter: true,  owner: "" },
+  { name: "總人均貢獻度",                   unit: "萬元/人", target: 2.84, red: 2.84,   actual: 0.99,     higherBetter: true,  owner: "" }
 ];
-const APP_VERSION = "1";
-/* ================================================ */
+var CONFIG_TEXT_PROMISE;
+(function () {
+  var proto = location.protocol;
+  var isLocal = proto === "file:" || proto === "data:";
+  function fetchConfigText() {               // 有檔案 → 內容；404 → ""；網路錯誤 → null
+    return fetch("config.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.text().then(function (t) { return t.trim(); }) : ""; })
+      .catch(function () { return null; });
+  }
+  window.fetchConfigText = fetchConfigText;
+  CONFIG_TEXT_PROMISE = isLocal ? Promise.resolve(null) : fetchConfigText();
+  if (isLocal) return;
+  var startCfg = null;
+  CONFIG_TEXT_PROMISE.then(function (t) { startCfg = t; });
+  var timer = setInterval(function () {
+    var vP = fetch("index.html?vcheck=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (t) { var m = t.match(/APP_VERSION\s*=\s*"([^"]*)"/); return m ? m[1] : APP_VERSION; })
+      .catch(function () { return APP_VERSION; });
+    Promise.all([vP, fetchConfigText()]).then(function (a) {
+      var newV = a[0], cfg = a[1];
+      if (startCfg === null && cfg !== null) { startCfg = cfg; return; }
+      var cfgChanged = cfg !== null && cfg !== startCfg;
+      if (newV === APP_VERSION && !cfgChanged) return;
+      clearInterval(timer);
+      try {
+        var b = document.createElement("div");
+        b.textContent = "有新版，3 秒後自動更新";
+        b.style.cssText = "position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#ffd54f;color:#000;font:800 17px sans-serif;padding:12px 18px;border-radius:12px;z-index:99;box-shadow:0 2px 8px rgba(0,0,0,.3)";
+        document.body.appendChild(b);
+      } catch (e) {}
+      setTimeout(function () {
+        try { var u = new URL(location.href); u.searchParams.set("v", newV + "-" + Date.now().toString(36)); location.replace(u.toString()); }
+        catch (e) { location.reload(); }
+      }, 3000);
+    });
+  }, 30000);
+})();
+/* ============================================================ */
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d2b5c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="拓昶看板">
-<title>拓昶貿易 經營看板</title>
+<meta name="apple-mobile-web-app-title" content="拓昶KPI">
+<title>拓昶貿易 KPI看板</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
@@ -38,6 +106,7 @@ header small{display:block;opacity:.85;font-size:13px;margin-top:2px}
 #modebar.cloud{background:#e5f6ea;color:#1b5e20}
 #modebar .err{display:block;color:var(--red);font-weight:700}
 main{padding:12px 14px;max-width:560px;margin:0 auto}
+h3.sec{font-size:18px;margin:22px 2px 8px}
 #summary{font-size:20px;font-weight:800;text-align:center;padding:12px;border-radius:14px;background:#fff;margin-bottom:12px}
 #summary.has{background:#fdecea;color:var(--red)}
 #summary.none{background:#e8f5e9;color:var(--grn)}
@@ -51,7 +120,7 @@ main{padding:12px 14px;max-width:560px;margin:0 auto}
 .big{margin:6px 0 2px}
 .val{font-size:48px;font-weight:900;letter-spacing:-1px}
 .unit{font-size:18px;color:var(--mut);margin-left:6px}
-.who{font-size:14px;color:var(--tx)}
+.who{font-size:14px}
 .who.sample{color:#8a5a00}
 .row{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mut);margin-top:6px}
 .diff{font-size:15px;margin-top:4px;font-weight:700;color:var(--mut)}
@@ -59,16 +128,28 @@ main{padding:12px 14px;max-width:560px;margin:0 auto}
 .spark{width:100%;height:auto;display:block;margin-top:6px}
 .legend{font-size:12px;color:var(--mut);display:flex;gap:12px;margin-top:2px}
 .legend i{display:inline-block;width:16px;border-top:2px dashed;vertical-align:middle;margin-right:4px}
+.empty{background:#fff;border-radius:14px;padding:18px;text-align:center;color:var(--mut)}
+.form{background:#fff;border-radius:16px;padding:6px 16px 16px}
 .form label{display:block;font-weight:700;margin:14px 0 6px}
 .form select,.form input{width:100%;font-size:20px;padding:12px;border-radius:12px;border:1px solid #b9c4d3;background:#fff}
-.form .hint{font-size:14px;color:var(--mut);margin-top:4px}
-#f-send{margin-top:20px;width:100%;font-size:21px;font-weight:800;padding:15px;border:0;border-radius:14px;background:var(--navy);color:#fff;cursor:pointer}
-#f-send:disabled{opacity:.6}
-#f-where{font-size:15px;color:var(--mut);margin:10px 2px}
-#f-msg{font-size:17px;font-weight:700;margin:10px 2px;min-height:1em}
-#f-msg.ok{color:var(--grn)}#f-msg.bad{color:var(--red)}
+.form .two{display:flex;gap:10px}.form .two>div{flex:1;min-width:0}
+.hint{font-size:14px;color:var(--mut);margin-top:4px}
+.btn{margin-top:18px;width:100%;font-size:20px;font-weight:800;padding:14px;border:0;border-radius:14px;background:var(--navy);color:#fff;cursor:pointer}
+.btn.ghost{background:#e3e8ef;color:var(--tx);margin-top:10px;font-size:17px;padding:11px}
+.btn:disabled{opacity:.6}
+.where{font-size:15px;color:var(--mut);margin:10px 2px}
+.msg{font-size:17px;font-weight:700;margin:10px 2px;min-height:1em}
+.msg.ok{color:var(--grn)}.msg.bad{color:var(--red)}
+.list{background:#fff;border-radius:14px;overflow:hidden}
+.item{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .tx{flex:1;min-width:0}
+.item b{font-size:17px}
+.item small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.sbtn{border:1px solid #b9c4d3;background:#fff;border-radius:10px;font-size:15px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+.sbtn.del{color:var(--red);border-color:#f0b8b8}
 nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
-nav button{flex:1;border:0;background:none;font-size:17px;padding:14px 0;color:var(--mut);font-weight:700;cursor:pointer}
+nav button{flex:1;border:0;background:none;font-size:16px;padding:14px 0;color:var(--mut);font-weight:700;cursor:pointer}
 nav button.on{color:var(--navy);box-shadow:inset 0 3px 0 var(--navy)}
 #qr{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
 #qr.show{display:flex}
@@ -78,9 +159,8 @@ nav button.on{color:var(--navy);box-shadow:inset 0 3px 0 var(--navy)}
 #qr .tabs button.on{background:var(--navy);color:#fff}
 #qrImg img{width:240px;height:240px;image-rendering:pixelated}
 #qrUrl{font-size:12px;word-break:break-all;color:var(--mut);margin:8px 0}
-#qrHint{font-size:15px;font-weight:700;color:var(--tx);margin:8px 0 12px}
+#qrHint{font-size:15px;font-weight:700;margin:8px 0 12px}
 #qrClose{font-size:16px;padding:10px 24px;border-radius:10px;border:0;background:#e3e8ef;cursor:pointer}
-#newver{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#ffd54f;color:#000;font-weight:800;padding:12px 18px;border-radius:12px;z-index:10;display:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 </style>
 </head>
 <body>
@@ -89,30 +169,63 @@ nav button.on{color:var(--navy);box-shadow:inset 0 3px 0 var(--navy)}
   <button id="qrBtn" aria-label="顯示 QR Code">QR</button>
 </header>
 <div id="modebar"></div>
-<div id="newver">有新版，3 秒後自動更新</div>
 
 <main>
+  <!-- 看板 -->
   <div id="view-board">
     <div id="summary">讀取中…</div>
     <div id="cards"></div>
   </div>
-  <div id="view-input" class="form" hidden>
-    <label for="f-metric">選數字</label>
-    <select id="f-metric"></select>
-    <label for="f-value">今天的數值</label>
-    <input id="f-value" type="number" inputmode="decimal" step="any" placeholder="例如 35">
-    <div class="hint" id="f-rule"></div>
-    <label for="f-name">你的名字</label>
-    <input id="f-name" type="text" placeholder="例如 王小明" maxlength="20">
-    <button id="f-send">送出</button>
-    <div id="f-where"></div>
-    <div id="f-msg"></div>
+
+  <!-- 回報 -->
+  <div id="view-input" hidden>
+    <div class="form">
+      <label for="r-kpi">選 KPI</label>
+      <select id="r-kpi"></select>
+      <div class="hint" id="r-rule"></div>
+      <label for="r-value">今天的數值</label>
+      <input id="r-value" type="number" inputmode="decimal" step="any" placeholder="例如 35">
+      <label for="r-name">你的名字</label>
+      <input id="r-name" type="text" maxlength="20" placeholder="例如 王小明">
+      <button class="btn" id="r-send">送出</button>
+      <div class="where" id="r-where"></div>
+      <div class="msg" id="r-msg"></div>
+    </div>
+    <h3 class="sec">最近的回報</h3>
+    <div class="list" id="r-list"></div>
+  </div>
+
+  <!-- KPI 設定 -->
+  <div id="view-kpi" hidden>
+    <h3 class="sec" style="margin-top:4px">目前的 KPI</h3>
+    <div class="list" id="k-list"></div>
+    <h3 class="sec" id="k-formtitle">新增 KPI</h3>
+    <div class="form">
+      <label for="k-name">KPI 名稱</label>
+      <input id="k-name" type="text" maxlength="40" placeholder="例如 本週新詢價件數">
+      <div class="two">
+        <div><label for="k-unit">單位</label><input id="k-unit" type="text" maxlength="10" placeholder="例如 件"></div>
+        <div><label for="k-owner">負責人</label><input id="k-owner" type="text" maxlength="20" placeholder="例如 業務部"></div>
+      </div>
+      <label for="k-dir">怎樣算好</label>
+      <select id="k-dir"><option value="low">越低越好</option><option value="high">越高越好</option></select>
+      <div class="two">
+        <div><label for="k-target">目標</label><input id="k-target" type="number" inputmode="decimal" step="any"></div>
+        <div><label for="k-red">紅燈線</label><input id="k-red" type="number" inputmode="decimal" step="any"></div>
+      </div>
+      <div class="hint" id="k-rule"></div>
+      <button class="btn" id="k-save">新增 KPI</button>
+      <button class="btn ghost" id="k-cancel" hidden>取消修改</button>
+      <div class="where" id="k-where"></div>
+      <div class="msg" id="k-msg"></div>
+    </div>
   </div>
 </main>
 
 <nav>
   <button data-view="board">📊 看板</button>
-  <button data-view="input">✏️ 回報數字</button>
+  <button data-view="input">✏️ 回報</button>
+  <button data-view="kpi">⚙️ KPI 設定</button>
 </nav>
 
 <div id="qr" role="dialog" aria-modal="true">
@@ -132,23 +245,23 @@ const PROTO = location.protocol;
 const IS_LOCAL = PROTO === "file:" || PROTO === "data:";
 const CAN_QR = /^(https?|file):$/.test(PROTO);
 let MODE = IS_LOCAL ? "local" : "web";      // local | web | cloud
-let CONFIG = null, CONFIG_TEXT_AT_START = "";
-let readings = [], loadError = "", lastLoad = null, view = "board", qrWhich = "board";
+let CONFIG = null;
+let KPIS = [], READINGS = [], loadError = "", lastLoad = null, view = "board", qrWhich = "board", seeded = false, editingId = null;
 
 const MODE_INFO = {
   local: { bar: "💻 本機檔案：只在這台電腦。別人、你的手機都打不開。",
            qr: "這是你電腦裡的檔案位置，手機掃了打不開。要放上網才行。",
-           where: "數字會存在這台裝置的瀏覽器裡（還沒接雲端），別人看不到。" },
+           where: "資料會存在這台裝置的瀏覽器裡（還沒接雲端），別人看不到。" },
   web:   { bar: "🌐 已放上網：大家都打得開；但回報的數字只存在『那一支手機』，別人看不到。",
            qr: "大家都打得開；但現在回報的數字只存在對方的手機，你的看板看不到。",
-           where: "數字只會存在這支手機的瀏覽器裡（還沒接雲端），別人的看板看不到。" },
+           where: "資料只會存在這支手機的瀏覽器裡（還沒接雲端），別人的看板看不到。" },
   cloud: { bar: "🔄 已接雲端資料庫：大家的回報都存進同一個資料庫，10 秒內同步。",
            qr: "回報會存進雲端資料庫，你的看板 10 秒內更新。",
-           where: "數字會存進雲端資料庫，大家的看板 10 秒內同步。" }
+           where: "資料會存進雲端資料庫，大家的看板 10 秒內同步。" }
 };
 const LIGHT_TXT = { red: "紅燈", yellow: "黃燈", green: "綠燈" };
 
-/* ---------- 儲存：localStorage 不能用就改存記憶體 ---------- */
+/* ---------- 本機儲存：localStorage 不能用就改存記憶體 ---------- */
 const MEM = {};
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return k in MEM ? MEM[k] : null; } },
@@ -163,83 +276,100 @@ const epochDay = s => { const [y, m, d] = s.split("-").map(Number); return Math.
 const hhmm = iso => { const d = new Date(iso); return isNaN(d) ? "" : pad2(d.getHours()) + ":" + pad2(d.getMinutes()); };
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = v => (Math.round(v * 10) / 10).toLocaleString("zh-TW", { maximumFractionDigits: 1 });
+const asObj = d => { if (typeof d === "string") { try { return JSON.parse(d); } catch (e) { return {}; } } return d || {}; };
 
 /* 範例數字：用日期算，每台裝置都一樣 */
-function sample(mi, day) {
-  const m = METRICS[mi];
-  const f = 0.35 + 0.45 * Math.sin(epochDay(day) * 1.7 + (mi + 1) * 2.1);
-  let v = m.higherBetter ? m.target - (m.target - m.red) * f : m.target + (m.red - m.target) * f;
-  if (v < 0 && m.target >= 0) v = 0;       // 金額、家數、筆數不會是負的
+function sample(k, idx, day) {
+  const f = 0.35 + 0.45 * Math.sin(epochDay(day) * 1.7 + (idx + 1) * 2.1);
+  let v = Number(k.target) + (Number(k.red) - Number(k.target)) * f;
+  if (v < 0 && Number(k.target) >= 0 && Number(k.red) >= 0) v = 0;
   return Math.round(v * 10) / 10;
 }
-
 /* 紅黃綠燈 */
-function light(m, v) {
-  if (m.higherBetter) { if (v < m.red) return "red"; if (v >= m.target) return "green"; return "yellow"; }
-  if (v > m.red) return "red"; if (v <= m.target) return "green"; return "yellow";
+function light(k, v) {
+  const t = Number(k.target), r = Number(k.red);
+  if (k.higherBetter) { if (v < r) return "red"; if (v >= t) return "green"; return "yellow"; }
+  if (v > r) return "red"; if (v <= t) return "green"; return "yellow";
+}
+const ruleText = k => `目標 ${fmt(k.target)} ${k.unit}；${k.higherBetter ? "低於" : "超過"} ${fmt(k.red)} ${k.unit} 是紅燈`;
+
+/* ---------- 資料庫：萬用表 records（沒有 config.json 就存本機） ---------- */
+const api = p => CONFIG.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/" + p;
+const hdr = extra => Object.assign({ apikey: CONFIG.supabaseKey, "Content-Type": "application/json" }, extra || {});
+const LKEY = "board:" + BOARD;
+const lload = () => { try { const a = JSON.parse(store.get(LKEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const lsave = a => store.set(LKEY, JSON.stringify(a));
+
+const db = {
+  async list(kind) {
+    if (MODE === "cloud") {
+      const r = await fetch(api("records?select=*&board=eq." + encodeURIComponent(BOARD) + "&kind=eq." + kind +
+        "&order=created_at.desc&limit=200"), { headers: hdr(), cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return (await r.json()).map(x => Object.assign(x, { data: asObj(x.data) }));
+    }
+    return lload().filter(x => x.kind === kind)
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 200);
+  },
+  async insert(kind, data, status, reporter) {
+    if (MODE === "cloud") {
+      const r = await fetch(api("records"), { method: "POST", headers: hdr({ Prefer: "return=representation" }),
+        body: JSON.stringify({ board: BOARD, kind, data, status, reporter }) });
+      if (!r.ok) throw new Error("HTTP " + r.status + " " + (await r.text()).slice(0, 120));
+      return (await r.json())[0];
+    }
+    const a = lload();
+    const rec = { id: "L" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), board: BOARD, kind, data, status,
+                  reporter, created_at: new Date().toISOString(), updated_at: null };
+    a.push(rec); lsave(a); return rec;
+  },
+  async update(id, data, status) {
+    const body = { data, status, updated_at: new Date().toISOString() };
+    if (MODE === "cloud") {
+      const r = await fetch(api("records?id=eq." + encodeURIComponent(id) + "&board=eq." + encodeURIComponent(BOARD)),
+        { method: "PATCH", headers: hdr({ Prefer: "return=minimal" }), body: JSON.stringify(body) });
+      if (!r.ok) throw new Error("HTTP " + r.status + " " + (await r.text()).slice(0, 120));
+      return;
+    }
+    const a = lload(), rec = a.find(x => String(x.id) === String(id));
+    if (rec) { Object.assign(rec, body); lsave(a); }
+  }
+};
+
+async function loadAll() {
+  const [k, r] = await Promise.all([db.list("kpi"), db.list("reading")]);
+  if (k.length === 0 && !seeded) {           // 第一次使用：建立預設 KPI
+    seeded = true;
+    if (MODE === "cloud") {                  // 避免兩台裝置同時建立兩份：隨機等一下再確認一次
+      await new Promise(res => setTimeout(res, 500 + Math.random() * 2500));
+      if ((await db.list("kpi")).length) return loadAll();
+    }
+    for (let i = 0; i < DEFAULT_KPIS.length; i++) await db.insert("kpi", Object.assign({ order: i }, DEFAULT_KPIS[i]), "使用中", "系統");
+    return loadAll();
+  }
+  seeded = true;
+  KPIS = k.filter(x => x.status !== "已刪除")
+    .sort((a, b) => (Number(a.data.order) || 0) - (Number(b.data.order) || 0) || String(a.created_at).localeCompare(String(b.created_at)));
+  READINGS = r.filter(x => x.status !== "已刪除");
 }
 
-/* 最近 14 天：有回報用那天最後一筆，沒有就用範例 */
-function series(mi) {
-  const m = METRICS[mi], today = new Date(), out = [];
+/* 某個 KPI 最近 14 天：有回報用那天最新一筆，沒有就用範例 */
+function series(kRec, idx) {
+  const k = kRec.data, today = new Date(), out = [];
   for (let i = 13; i >= 0; i--) {
     const day = ymd(addDays(today, -i));
-    const rs = readings.filter(r => r.metric === m.id && r.day === day);
-    const last = rs[rs.length - 1];
-    out.push(last ? { day, value: Number(last.value), reporter: last.reporter, at: last.created_at, real: true }
-                  : { day, value: sample(mi, day), real: false });
+    const rd = READINGS.find(x => String(x.data.kpi) === String(kRec.id) && x.data.day === day);   // 已是新到舊
+    const hasAvg = typeof k.actual === "number";      // 有 Excel 1–10 月平均實績就用它
+    out.push(rd ? { day, value: Number(rd.data.value), reporter: rd.reporter, at: rd.created_at, real: true }
+                : { day, value: hasAvg ? k.actual : sample(k, idx, day), real: false, avg: hasAvg });
   }
   return out;
 }
 
-/* ---------- 資料讀寫 ---------- */
-async function fetchConfigText() {           // 404 → ""；網路錯誤 → null
-  try {
-    const r = await fetch("config.json?t=" + Date.now(), { cache: "no-store" });
-    return r.ok ? (await r.text()).trim() : "";
-  } catch (e) { return null; }
-}
-async function loadConfig() {
-  if (IS_LOCAL) return;
-  const t = await fetchConfigText();
-  CONFIG_TEXT_AT_START = t || "";
-  if (!t) return;
-  try { const j = JSON.parse(t); if (j.supabaseUrl && j.supabaseKey) { CONFIG = j; MODE = "cloud"; } } catch (e) {}
-}
-const api = p => CONFIG.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/" + p;
-const hdr = () => ({ apikey: CONFIG.supabaseKey, "Content-Type": "application/json" });
-
-async function loadReadings() {
-  const from = ymd(addDays(new Date(), -13));
-  if (MODE === "cloud") {
-    const r = await fetch(api("readings?select=metric,value,reporter,day,created_at&board=eq." + encodeURIComponent(BOARD) +
-      "&day=gte." + from + "&order=created_at"), { headers: hdr(), cache: "no-store" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    readings = await r.json();
-  } else {
-    let arr = [];
-    try { arr = JSON.parse(store.get("board:" + BOARD) || "[]"); } catch (e) {}
-    readings = arr.filter(x => x.day >= from);
-  }
-}
-async function saveReading(rec) {
-  if (MODE === "cloud") {
-    const r = await fetch(api("readings"), { method: "POST", headers: Object.assign(hdr(), { Prefer: "return=minimal" }),
-      body: JSON.stringify(Object.assign({ board: BOARD }, rec)) });
-    if (!r.ok) throw new Error("HTTP " + r.status + " " + (await r.text()).slice(0, 120));
-    return "已存進雲端資料庫，大家的看板 10 秒內更新";
-  }
-  const k = "board:" + BOARD;
-  let arr = []; try { arr = JSON.parse(store.get(k) || "[]"); } catch (e) {}
-  arr.push(Object.assign({}, rec, { created_at: new Date().toISOString() }));
-  store.set(k, JSON.stringify(arr));
-  return "已存在這支手機（還沒接雲端）";
-}
-
-/* ---------- 畫面 ---------- */
-function spark(m, s, L) {
+/* ---------- 看板 ---------- */
+function spark(k, s, L) {
   const W = 320, H = 90, P = 8;
-  const vals = s.map(p => p.value).concat([m.target, m.red]);
+  const vals = s.map(p => p.value).concat([Number(k.target), Number(k.red)]);
   let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
   if (hi === lo) hi = lo + 1;
   const g = (hi - lo) * 0.12; lo -= g; hi += g;
@@ -249,94 +379,180 @@ function spark(m, s, L) {
   const dots = s.map((p, i) => p.real ? `<circle cx="${x(i)}" cy="${y(p.value)}" r="3" fill="#0d2b5c"/>` : "").join("");
   const col = { red: "#d32f2f", yellow: "#f2a900", green: "#2e7d32" }[L];
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="最近 14 天折線圖">
-    <line x1="${P}" x2="${W - P}" y1="${y(m.target)}" y2="${y(m.target)}" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="5 4"/>
-    <line x1="${P}" x2="${W - P}" y1="${y(m.red)}" y2="${y(m.red)}" stroke="#d32f2f" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <line x1="${P}" x2="${W - P}" y1="${y(k.target)}" y2="${y(k.target)}" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <line x1="${P}" x2="${W - P}" y1="${y(k.red)}" y2="${y(k.red)}" stroke="#d32f2f" stroke-width="1.5" stroke-dasharray="5 4"/>
     <polyline points="${pts}" fill="none" stroke="#0d2b5c" stroke-width="2.5" stroke-linejoin="round"/>
     ${dots}<circle cx="${x(13)}" cy="${y(s[13].value)}" r="6" fill="${col}" stroke="#fff" stroke-width="2"/>
   </svg>
-  <div class="legend"><span><i style="color:#2e7d32"></i>目標線 ${fmt(m.target)}</span><span><i style="color:#d32f2f"></i>紅燈線 ${fmt(m.red)}</span><span>最近 14 天</span></div>`;
+  <div class="legend"><span><i style="color:#2e7d32"></i>目標線 ${fmt(k.target)}</span><span><i style="color:#d32f2f"></i>紅燈線 ${fmt(k.red)}</span><span>最近 14 天</span></div>`;
 }
-
 function renderBoard() {
   let reds = 0;
-  $("#cards").innerHTML = METRICS.map((m, mi) => {
-    const s = series(mi), t = s[13], yd = s[12], L = light(m, t.value);
+  $("#cards").innerHTML = KPIS.length ? KPIS.map((kr, idx) => {
+    const k = kr.data, s = series(kr, idx), t = s[13], yd = s[12], L = light(k, t.value);
     if (L === "red") reds++;
     const diff = Math.round((t.value - yd.value) * 10) / 10;
-    const better = diff === 0 ? null : (m.higherBetter ? diff > 0 : diff < 0);
-    const diffTxt = diff === 0 ? "比昨天：持平" : `比昨天 ${diff > 0 ? "▲" : "▼"} ${fmt(Math.abs(diff))} ${m.unit}`;
-    const who = t.real ? `${esc(t.reporter)} ${hhmm(t.at)} 回報` : "今天還沒有人回報（顯示範例數字）";
-    return `<section class="card ${L}" data-metric="${m.id}" data-light="${L}" data-value="${t.value}">
-      <div class="ct"><h2>${esc(m.name)}</h2><span class="lamp ${L}">${LIGHT_TXT[L]}</span></div>
-      <div class="big"><span class="val">${fmt(t.value)}</span><span class="unit">${esc(m.unit)}</span></div>
+    const better = diff === 0 ? null : (k.higherBetter ? diff > 0 : diff < 0);
+    const diffTxt = diff === 0 ? "比昨天：持平" : `比昨天 ${diff > 0 ? "▲" : "▼"} ${fmt(Math.abs(diff))} ${esc(k.unit)}`;
+    const who = t.real ? `${esc(t.reporter)} ${hhmm(t.at)} 回報` : t.avg ? "今天還沒有人回報（顯示 1–10 月平均實績）" : "今天還沒有人回報（顯示範例數字）";
+    return `<section class="card ${L}" data-kpi="${esc(kr.id)}" data-light="${L}" data-value="${t.value}">
+      <div class="ct"><h2>${esc(k.name)}</h2><span class="lamp ${L}">${LIGHT_TXT[L]}</span></div>
+      <div class="big"><span class="val">${fmt(t.value)}</span><span class="unit">${esc(k.unit)}</span></div>
       <div class="who${t.real ? "" : " sample"}">${who}</div>
-      <div class="row"><span>🎯 目標 ${fmt(m.target)} ${esc(m.unit)}</span><span>🚨 紅燈：${m.higherBetter ? "低於" : "超過"} ${fmt(m.red)} ${esc(m.unit)}</span></div>
+      <div class="row"><span>🎯 目標 ${fmt(k.target)} ${esc(k.unit)}</span><span>🚨 紅燈：${k.higherBetter ? "低於" : "超過"} ${fmt(k.red)} ${esc(k.unit)}</span>${k.owner ? `<span>👤 負責：${esc(k.owner)}</span>` : ""}</div>
       <div class="diff${better === null ? "" : better ? " good" : " bad"}">${diffTxt}</div>
-      ${spark(m, s, L)}
+      ${spark(k, s, L)}
     </section>`;
-  }).join("");
+  }).join("") : `<div class="empty">還沒有 KPI，請到下方「⚙️ KPI 設定」新增。</div>`;
   const sm = $("#summary");
   sm.textContent = reds ? `🚨 今天有 ${reds} 個紅燈` : "✅ 今天有 0 個紅燈";
   sm.className = reds ? "has" : "none";
   sm.dataset.reds = reds;
 }
 
+/* ---------- 回報頁 ---------- */
+function renderInput() {
+  const sel = $("#r-kpi"), keep = sel.value;
+  const opts = KPIS.map(kr => `<option value="${esc(kr.id)}">${esc(kr.data.name)}（${esc(kr.data.unit)}）</option>`).join("");
+  if (sel.dataset.sig !== opts) { sel.innerHTML = opts; sel.dataset.sig = opts; if (KPIS.some(k => String(k.id) === keep)) sel.value = keep; }
+  updateRule();
+  const byId = {}; KPIS.forEach(k => byId[String(k.id)] = k.data);
+  const list = READINGS.filter(r => byId[String(r.data.kpi)]).slice(0, 15);
+  $("#r-list").innerHTML = list.length ? list.map(r => {
+    const k = byId[String(r.data.kpi)];
+    return `<div class="item"><div class="tx"><b>${esc(k.name)}：${fmt(r.data.value)} ${esc(k.unit)}</b>
+      <small>${esc(r.data.day)}　${esc(r.reporter)} ${hhmm(r.created_at)} 回報</small></div>
+      <button class="sbtn del" data-delr="${esc(r.id)}">刪除</button></div>`;
+  }).join("") : `<div class="empty">還沒有人回報</div>`;
+}
+function updateRule() {
+  const kr = KPIS.find(x => String(x.id) === $("#r-kpi").value);
+  $("#r-rule").textContent = kr ? ruleText(kr.data) : "還沒有 KPI，請先到「KPI 設定」新增";
+}
+$("#r-kpi").onchange = updateRule;
+$("#r-name").value = store.get("board-name:" + BOARD) || "";
+$("#r-send").onclick = async () => {
+  const msg = $("#r-msg"), v = $("#r-value").value.trim(), name = $("#r-name").value.trim(), id = $("#r-kpi").value;
+  msg.className = "msg bad";
+  if (!id) { msg.textContent = "請先選 KPI"; return; }
+  if (v === "" || isNaN(Number(v))) { msg.textContent = "請輸入今天的數值"; return; }
+  if (!name) { msg.textContent = "請填你的名字"; return; }
+  $("#r-send").disabled = true; msg.className = "msg"; msg.textContent = "送出中…";
+  try {
+    await db.insert("reading", { kpi: id, value: Number(v), day: ymd(new Date()) }, "已回報", name);
+    store.set("board-name:" + BOARD, name);
+    msg.className = "msg ok";
+    msg.textContent = MODE === "cloud" ? "✅ 已存進雲端資料庫，大家的看板 10 秒內更新" : "✅ 已存在這支手機（還沒接雲端）";
+    $("#r-value").value = "";
+    await refresh();
+  } catch (e) { msg.className = "msg bad"; msg.textContent = "送出失敗：" + e.message; }
+  $("#r-send").disabled = false;
+};
+$("#r-list").onclick = async e => {
+  const b = e.target.closest("[data-delr]"); if (!b) return;
+  const r = READINGS.find(x => String(x.id) === b.dataset.delr); if (!r) return;
+  if (!confirm("確定刪除這筆回報？")) return;
+  try { await db.update(r.id, r.data, "已刪除"); await refresh(); }
+  catch (err) { $("#r-msg").className = "msg bad"; $("#r-msg").textContent = "刪除失敗：" + err.message; }
+};
+
+/* ---------- KPI 設定頁 ---------- */
+function renderKpiList() {
+  $("#k-list").innerHTML = KPIS.length ? KPIS.map(kr => {
+    const k = kr.data;
+    return `<div class="item"><div class="tx"><b>${esc(k.name)}</b>
+      <small>${esc(k.unit)}・${k.higherBetter ? "越高越好" : "越低越好"}・${esc(ruleText(k))}${k.owner ? "・負責：" + esc(k.owner) : ""}</small></div>
+      <button class="sbtn" data-edit="${esc(kr.id)}">修改</button><button class="sbtn del" data-delk="${esc(kr.id)}">刪除</button></div>`;
+  }).join("") : `<div class="empty">還沒有 KPI</div>`;
+}
+function kpiRuleHint() {
+  const hi = $("#k-dir").value === "high";
+  $("#k-rule").textContent = hi ? "越高越好：低於紅燈線就亮紅燈（紅燈線設成和目標一樣＝沒達到目標就紅燈）" : "越低越好：超過紅燈線就亮紅燈（紅燈線設成和目標一樣＝沒達到目標就紅燈）";
+}
+$("#k-dir").onchange = kpiRuleHint;
+function resetKpiForm() {
+  editingId = null;
+  ["#k-name", "#k-unit", "#k-owner", "#k-target", "#k-red"].forEach(s => $(s).value = "");
+  $("#k-dir").value = "low"; kpiRuleHint();
+  $("#k-formtitle").textContent = "新增 KPI"; $("#k-save").textContent = "新增 KPI"; $("#k-cancel").hidden = true;
+}
+$("#k-cancel").onclick = () => { resetKpiForm(); $("#k-msg").textContent = ""; };
+$("#k-list").onclick = async e => {
+  const ed = e.target.closest("[data-edit]"), dl = e.target.closest("[data-delk]");
+  if (ed) {
+    const kr = KPIS.find(x => String(x.id) === ed.dataset.edit); if (!kr) return;
+    const k = kr.data; editingId = kr.id;
+    $("#k-name").value = k.name || ""; $("#k-unit").value = k.unit || ""; $("#k-owner").value = k.owner || "";
+    $("#k-target").value = k.target; $("#k-red").value = k.red; $("#k-dir").value = k.higherBetter ? "high" : "low"; kpiRuleHint();
+    $("#k-formtitle").textContent = "修改 KPI：" + k.name; $("#k-save").textContent = "儲存修改"; $("#k-cancel").hidden = false;
+    $("#k-msg").textContent = ""; $("#k-formtitle").scrollIntoView({ behavior: "smooth" });
+  } else if (dl) {
+    const kr = KPIS.find(x => String(x.id) === dl.dataset.delk); if (!kr) return;
+    if (!confirm("確定刪除「" + kr.data.name + "」？看板上就不會再顯示它。")) return;
+    try { await db.update(kr.id, kr.data, "已刪除"); if (String(editingId) === String(kr.id)) resetKpiForm(); await refresh();
+          $("#k-msg").className = "msg ok"; $("#k-msg").textContent = "✅ 已刪除「" + kr.data.name + "」"; }
+    catch (err) { $("#k-msg").className = "msg bad"; $("#k-msg").textContent = "刪除失敗：" + err.message; }
+  }
+};
+$("#k-save").onclick = async () => {
+  const msg = $("#k-msg"); msg.className = "msg bad";
+  const name = $("#k-name").value.trim(), unit = $("#k-unit").value.trim(), owner = $("#k-owner").value.trim();
+  const ts = $("#k-target").value.trim(), rs = $("#k-red").value.trim(), hi = $("#k-dir").value === "high";
+  if (!name) { msg.textContent = "請填 KPI 名稱"; return; }
+  if (!unit) { msg.textContent = "請填單位"; return; }
+  if (ts === "" || isNaN(Number(ts)) || rs === "" || isNaN(Number(rs))) { msg.textContent = "請填目標和紅燈線（數字）"; return; }
+  const target = Number(ts), red = Number(rs);
+  if (hi ? !(red <= target) : !(red >= target)) { msg.textContent = hi ? "越高越好時，紅燈線不能比目標高" : "越低越好時，紅燈線不能比目標低"; return; }
+  $("#k-save").disabled = true;
+  try {
+    if (editingId != null) {
+      const kr = KPIS.find(x => String(x.id) === String(editingId));
+      const data = Object.assign({}, kr ? kr.data : {}, { name, unit, owner, target, red, higherBetter: hi });
+      await db.update(editingId, data, "使用中");
+      msg.textContent = "✅ 已修改「" + name + "」";
+    } else {
+      const order = KPIS.reduce((m, k) => Math.max(m, Number(k.data.order) || 0), -1) + 1;
+      await db.insert("kpi", { name, unit, owner, target, red, higherBetter: hi, order }, "使用中", $("#r-name").value.trim() || "董事長");
+      msg.textContent = "✅ 已新增「" + name + "」，看板上多了一張卡片";
+    }
+    msg.className = "msg ok"; resetKpiForm(); await refresh();
+  } catch (e) { msg.className = "msg bad"; msg.textContent = "儲存失敗：" + e.message; }
+  $("#k-save").disabled = false;
+};
+
+/* ---------- 共用畫面 ---------- */
 function renderChrome() {
-  $("#title").textContent = COMPANY + " 經營看板";
+  $("#title").textContent = COMPANY + " " + APP_NAME;
   const t = lastLoad ? pad2(lastLoad.getHours()) + ":" + pad2(lastLoad.getMinutes()) + ":" + pad2(lastLoad.getSeconds()) : "—";
   $("#stamp").textContent = `更新 ${t}　第 ${APP_VERSION} 版`;
   const mb = $("#modebar");
   mb.className = MODE;
   mb.innerHTML = esc(MODE_INFO[MODE].bar) + (loadError ? `<span class="err">⚠️ 讀取失敗（${esc(loadError)}），10 秒後再試</span>` : "");
-  $("#f-where").textContent = "📍 " + MODE_INFO[MODE].where;
+  $("#r-where").textContent = "📍 " + MODE_INFO[MODE].where;
+  $("#k-where").textContent = "📍 " + MODE_INFO[MODE].where;
 }
-
 async function refresh() {
-  try { await loadReadings(); loadError = ""; lastLoad = new Date(); }
+  try { await loadAll(); loadError = ""; lastLoad = new Date(); }
   catch (e) { loadError = e.message || "連不上"; }
-  renderChrome(); renderBoard();
+  renderChrome(); renderBoard(); renderInput(); renderKpiList();
 }
 
 /* ---------- 分頁 ---------- */
+const VIEWS = ["board", "input", "kpi"];
 function setView(v, push) {
-  view = v === "input" ? "input" : "board";
-  $("#view-board").hidden = view !== "board";
-  $("#view-input").hidden = view !== "input";
+  view = VIEWS.includes(v) ? v : "board";
+  VIEWS.forEach(n => $("#view-" + n).hidden = n !== view);
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
   if (push) {
     try {
       const u = new URL(location.href);
-      if (view === "input") u.searchParams.set("view", "input"); else u.searchParams.delete("view");
+      if (view === "board") u.searchParams.delete("view"); else u.searchParams.set("view", view);
       history.replaceState(null, "", u.toString());
     } catch (e) {}
   }
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => setView(b.dataset.view, true));
-
-/* ---------- 回報表單 ---------- */
-$("#f-metric").innerHTML = METRICS.map(m => `<option value="${m.id}">${esc(m.name)}（${esc(m.unit)}）</option>`).join("");
-function updateRule() {
-  const m = METRICS.find(x => x.id === $("#f-metric").value);
-  $("#f-rule").textContent = `單位：${m.unit}；目標 ${fmt(m.target)}，${m.higherBetter ? "低於" : "超過"} ${fmt(m.red)} 是紅燈`;
-}
-$("#f-metric").onchange = updateRule; updateRule();
-$("#f-name").value = store.get("board-name:" + BOARD) || "";
-$("#f-send").onclick = async () => {
-  const msg = $("#f-msg"), v = $("#f-value").value.trim(), name = $("#f-name").value.trim();
-  msg.className = "bad";
-  if (v === "" || isNaN(Number(v))) { msg.textContent = "請輸入今天的數值"; return; }
-  if (!name) { msg.textContent = "請填你的名字"; return; }
-  $("#f-send").disabled = true; msg.className = ""; msg.textContent = "送出中…";
-  try {
-    const text = await saveReading({ metric: $("#f-metric").value, value: Number(v), reporter: name, day: ymd(new Date()) });
-    store.set("board-name:" + BOARD, name);
-    msg.className = "ok"; msg.textContent = "✅ " + text;
-    $("#f-value").value = "";
-    refresh();
-  } catch (e) { msg.className = "bad"; msg.textContent = "送出失敗：" + e.message; }
-  $("#f-send").disabled = false;
-};
 
 /* ---------- QR ---------- */
 const baseUrl = () => location.href.split("#")[0].split("?")[0];
@@ -371,38 +587,16 @@ document.querySelectorAll("#qr .tabs button").forEach(b => b.onclick = () => sho
   } catch (e) {}
 })();
 
-/* ---------- 自動換新版（非本機模式，每 30 秒） ---------- */
-function startVersionCheck() {
-  if (IS_LOCAL) return;
-  const timer = setInterval(async () => {
-    let newV = APP_VERSION;
-    try {
-      const r = await fetch("index.html?vcheck=" + Date.now(), { cache: "no-store" });
-      if (r.ok) { const m = (await r.text()).match(/APP_VERSION\s*=\s*"([^"]*)"/); if (m) newV = m[1]; }
-    } catch (e) {}
-    const cfg = await fetchConfigText();
-    const cfgChanged = cfg !== null && cfg !== CONFIG_TEXT_AT_START;
-    if (newV !== APP_VERSION || cfgChanged) {
-      clearInterval(timer);
-      $("#newver").style.display = "block";
-      const code = newV + "-" + Date.now().toString(36);
-      setTimeout(() => {
-        try { const u = new URL(location.href); u.searchParams.set("v", code); location.replace(u.toString()); }
-        catch (e) { location.reload(); }
-      }, 3000);
-    }
-  }, 30000);
-}
-
 /* ---------- 開始 ---------- */
 (async function start() {
   let p = null; try { p = new URLSearchParams(location.search).get("view"); } catch (e) {}
-  setView(p === "input" ? "input" : "board", false);
+  setView(p, false);
+  kpiRuleHint();
   renderChrome();
-  await loadConfig();
+  const t = await CONFIG_TEXT_PROMISE;       // 讀 config.json（本機檔案時不讀）
+  if (t) { try { const j = JSON.parse(t); if (j.supabaseUrl && j.supabaseKey) { CONFIG = j; MODE = "cloud"; } } catch (e) {} }
   await refresh();
   setInterval(refresh, 10000);
-  startVersionCheck();
 })();
 </script>
 </body>
