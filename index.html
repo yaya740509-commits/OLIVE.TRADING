@@ -8,7 +8,7 @@
 const COMPANY = "拓昶貿易股份有限公司";
 const APP_NAME = "KPI看板";
 const BOARD = "olive-trading-erc8";          // 看板代號：英文名稱 + 4 碼隨機（第 2 版換新，舊資料不會混進來）
-const APP_VERSION = "4";
+const APP_VERSION = "5";
 const DEFAULT_KPIS = [                        // 第一次打開時自動建立的 KPI：項目取自 KPI.xlsx 欄位 B；目標（target）與實績（actual）＝F 欄「目標／實績」1–10 月平均
                                               // 紅燈線（red）＝目標：沒達到目標就亮紅燈（之後可在「KPI 設定」頁修改）
   { name: "業績達成率",                     unit: "萬元",  target: 2027.8, red: 2027.8, actual: 1761.68,  higherBetter: true,  owner: "" },
@@ -149,7 +149,15 @@ h3.sec{font-size:18px;margin:22px 2px 8px}
 .sbtn{border:1px solid #b9c4d3;background:#fff;border-radius:10px;font-size:15px;padding:8px 12px;cursor:pointer;white-space:nowrap}
 .sbtn.del{color:var(--red);border-color:#f0b8b8}
 nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
-nav button{flex:1;border:0;background:none;font-size:16px;padding:14px 0;color:var(--mut);font-weight:700;cursor:pointer}
+nav button{flex:1;border:0;background:none;font-size:15px;padding:14px 0;color:var(--mut);font-weight:700;cursor:pointer;white-space:nowrap}
+.filters{display:flex;gap:10px;margin-bottom:10px}.filters select{flex:1;min-width:0;font-size:16px;padding:10px;border-radius:10px;border:1px solid #b9c4d3;background:#fff}
+.item .acts{display:flex;flex-direction:column;gap:6px}
+.item .note{color:var(--tx)}
+#p-preview{margin-top:14px}
+.pv{background:#fff;border-radius:14px;padding:12px;overflow:auto}
+.pv .pvh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.pv .pvh b{flex:1;min-width:0;word-break:break-all}
+.pv table{border-collapse:collapse;font-size:13px;white-space:nowrap}.pv td{border:1px solid var(--line);padding:4px 6px}
+.pv img{max-width:100%}.pv iframe{width:100%;height:480px;border:0}
 nav button.on{color:var(--navy);box-shadow:inset 0 3px 0 var(--navy)}
 #qr{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
 #qr.show{display:flex}
@@ -195,6 +203,34 @@ nav button.on{color:var(--navy);box-shadow:inset 0 3px 0 var(--navy)}
     <div class="list" id="r-list"></div>
   </div>
 
+  <!-- 部門報告 -->
+  <div id="view-report" hidden>
+    <div class="form">
+      <label for="p-dept">部門</label>
+      <input id="p-dept" list="p-depts" maxlength="20" placeholder="例如 業務部">
+      <datalist id="p-depts"><option>業務部</option><option>財務部</option><option>倉儲物流</option><option>生產廠務</option><option>採購</option><option>品保</option><option>資訊</option><option>管理部</option></datalist>
+      <div class="two">
+        <div><label for="p-month">報告月份</label><input id="p-month" type="month"></div>
+        <div><label for="p-kpi">相關 KPI</label><select id="p-kpi"></select></div>
+      </div>
+      <label for="p-title">報告標題</label>
+      <input id="p-title" type="text" maxlength="60" placeholder="例如 11 月應收帳款明細">
+      <label for="p-note">說明（可不填）</label>
+      <input id="p-note" type="text" maxlength="200" placeholder="例如 KPI 會議要討論的重點">
+      <label for="p-file">原始報告檔案（1 MB 以內）</label>
+      <input id="p-file" type="file" accept=".xlsx,.xls,.csv,.pdf,.docx,.doc,.pptx,.ppt,.txt,.png,.jpg,.jpeg">
+      <label for="p-name">上傳人</label>
+      <input id="p-name" type="text" maxlength="20" placeholder="例如 王小明">
+      <button class="btn" id="p-send">上傳報告</button>
+      <div class="where" id="p-where"></div>
+      <div class="msg" id="p-msg"></div>
+    </div>
+    <h3 class="sec">各部門報告（KPI 會議用）</h3>
+    <div class="filters"><select id="p-fdept" aria-label="篩選部門"></select><select id="p-fmonth" aria-label="篩選月份"></select></div>
+    <div class="list" id="p-list"></div>
+    <div id="p-preview"></div>
+  </div>
+
   <!-- KPI 設定 -->
   <div id="view-kpi" hidden>
     <h3 class="sec" style="margin-top:4px">目前的 KPI</h3>
@@ -225,6 +261,7 @@ nav button.on{color:var(--navy);box-shadow:inset 0 3px 0 var(--navy)}
 <nav>
   <button data-view="board">📊 看板</button>
   <button data-view="input">✏️ 回報</button>
+  <button data-view="report">📁 部門報告</button>
   <button data-view="kpi">⚙️ KPI 設定</button>
 </nav>
 
@@ -530,17 +567,173 @@ function renderChrome() {
   mb.innerHTML = esc(MODE_INFO[MODE].bar) + (loadError ? `<span class="err">⚠️ 讀取失敗（${esc(loadError)}），10 秒後再試</span>` : "");
   $("#r-where").textContent = "📍 " + MODE_INFO[MODE].where;
   $("#k-where").textContent = "📍 " + MODE_INFO[MODE].where;
+  $("#p-where").textContent = "📍 " + MODE_INFO[MODE].where.replace("資料", "報告檔案") + "（每個檔案 1 MB 以內）";
 }
 async function refresh() {
   try { await loadAll(); loadError = ""; lastLoad = new Date(); }
   catch (e) { loadError = e.message || "連不上"; }
-  renderChrome(); renderBoard(); renderInput(); renderKpiList();
+  renderChrome(); renderBoard(); renderInput(); renderKpiList(); renderReportKpis();
+  if (view === "report") loadReports();
 }
 
+/* ---------- 部門報告：原始報告檔案存在 records（kind=report），清單只讀摘要，不下載檔案本身 ---------- */
+let REPORTS = [], reportErr = "";
+const MAX_FILE = 1024 * 1024;
+const fsize = n => n >= 1048576 ? (n / 1048576).toFixed(2) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+const thisMonth = () => { const d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth() + 1); };
+async function listReports() {
+  if (MODE === "cloud") {
+    const r = await fetch(api("records?select=id,status,reporter,created_at,updated_at,meta:data->meta&board=eq." + encodeURIComponent(BOARD) +
+      "&kind=eq.report&order=created_at.desc&limit=200"), { headers: hdr(), cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return (await r.json()).map(x => Object.assign(x, { meta: asObj(x.meta) }));
+  }
+  return lload().filter(x => x.kind === "report")
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    .map(x => ({ id: x.id, status: x.status, reporter: x.reporter, created_at: x.created_at, meta: asObj(x.data).meta || {} }));
+}
+async function getReportFile(id) {
+  if (MODE === "cloud") {
+    const r = await fetch(api("records?select=data&id=eq." + encodeURIComponent(id) + "&board=eq." + encodeURIComponent(BOARD)), { headers: hdr(), cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const rows = await r.json(); return rows.length ? asObj(rows[0].data).file : null;
+  }
+  const rec = lload().find(x => String(x.id) === String(id)); return rec ? asObj(rec.data).file : null;
+}
+async function setReportStatus(id, status) {       // 只改狀態，不重送檔案
+  const body = { status, updated_at: new Date().toISOString() };
+  if (MODE === "cloud") {
+    const r = await fetch(api("records?id=eq." + encodeURIComponent(id) + "&board=eq." + encodeURIComponent(BOARD)),
+      { method: "PATCH", headers: hdr({ Prefer: "return=minimal" }), body: JSON.stringify(body) });
+    if (!r.ok) throw new Error("HTTP " + r.status + " " + (await r.text()).slice(0, 120));
+    return;
+  }
+  const a = lload(), rec = a.find(x => String(x.id) === String(id));
+  if (rec) { Object.assign(rec, body); lsave(a); }
+}
+async function loadReports() {
+  try { REPORTS = (await listReports()).filter(x => x.status !== "已刪除"); reportErr = ""; }
+  catch (e) { reportErr = e.message || "連不上"; }
+  renderReports();
+}
+function renderReportKpis() {
+  const sel = $("#p-kpi"), keep = sel.value;
+  const opts = `<option value="">（不指定）</option>` + KPIS.map(kr => `<option value="${esc(kr.id)}">${esc(kr.data.name)}</option>`).join("");
+  if (sel.dataset.sig !== opts) { sel.innerHTML = opts; sel.dataset.sig = opts; if ([...sel.options].some(o => o.value === keep)) sel.value = keep; }
+}
+function fillFilter(sel, label, values) {
+  const keep = sel.value;
+  const html = `<option value="">${label}</option>` + values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  if (sel.dataset.sig !== html) { sel.innerHTML = html; sel.dataset.sig = html; sel.value = values.includes(keep) ? keep : ""; }
+}
+function renderReports() {
+  const depts = [...new Set(REPORTS.map(r => r.meta.dept).filter(Boolean))].sort();
+  const months = [...new Set(REPORTS.map(r => r.meta.month).filter(Boolean))].sort().reverse();
+  fillFilter($("#p-fdept"), "全部部門", depts);
+  fillFilter($("#p-fmonth"), "全部月份", months);
+  const fd = $("#p-fdept").value, fm = $("#p-fmonth").value;
+  const kname = id => { const k = KPIS.find(x => String(x.id) === String(id)); return k ? k.data.name : ""; };
+  const list = REPORTS.filter(r => (!fd || r.meta.dept === fd) && (!fm || r.meta.month === fm));
+  $("#p-list").innerHTML = (reportErr ? `<div class="empty" style="color:var(--red)">⚠️ 報告清單讀取失敗（${esc(reportErr)}）</div>` : "") +
+    (list.length ? list.map(r => {
+      const m = r.meta, kn = kname(m.kpi);
+      return `<div class="item" data-rid="${esc(r.id)}"><div class="tx"><b>【${esc(m.dept)}】${esc(m.title)}</b>
+        <small>${esc(m.month)}${kn ? "・KPI：" + esc(kn) : ""}</small>
+        <small>📎 ${esc(m.fileName)}（${fsize(Number(m.fileSize) || 0)}）・${esc(r.reporter)} ${esc(String(r.created_at).slice(5, 10).replace("-", "/"))} ${hhmm(r.created_at)} 上傳</small>
+        ${m.note ? `<small class="note">💬 ${esc(m.note)}</small>` : ""}</div>
+        <div class="acts"><button class="sbtn" data-pv="${esc(r.id)}">預覽</button><button class="sbtn" data-dl="${esc(r.id)}">下載</button><button class="sbtn del" data-delp="${esc(r.id)}">刪除</button></div></div>`;
+    }).join("") : `<div class="empty">${REPORTS.length ? "這個條件下沒有報告" : "還沒有部門上傳報告"}</div>`);
+}
+$("#p-fdept").onchange = renderReports;
+$("#p-fmonth").onchange = renderReports;
+$("#p-month").value = thisMonth();
+$("#p-name").value = store.get("board-name:" + BOARD) || "";
+const readAsDataURL = f => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(new Error("讀不到檔案")); fr.readAsDataURL(f); });
+$("#p-send").onclick = async () => {
+  const msg = $("#p-msg"); msg.className = "msg bad";
+  const dept = $("#p-dept").value.trim(), month = $("#p-month").value.trim(), title = $("#p-title").value.trim(),
+        note = $("#p-note").value.trim(), name = $("#p-name").value.trim(), kpi = $("#p-kpi").value, f = $("#p-file").files[0];
+  if (!dept) { msg.textContent = "請填部門"; return; }
+  if (!/^\d{4}-\d{2}$/.test(month)) { msg.textContent = "請選報告月份（例如 2026-11）"; return; }
+  if (!title) { msg.textContent = "請填報告標題"; return; }
+  if (!f) { msg.textContent = "請選擇要上傳的檔案"; return; }
+  if (f.size > MAX_FILE) { msg.textContent = `檔案 ${fsize(f.size)}，超過 1 MB，請先壓縮或另存成 PDF／CSV 再上傳`; return; }
+  if (!name) { msg.textContent = "請填上傳人"; return; }
+  $("#p-send").disabled = true; msg.className = "msg"; msg.textContent = "上傳中…";
+  try {
+    const content = await readAsDataURL(f);
+    const meta = { dept, month, title, note, kpi, fileName: f.name, fileType: f.type || "", fileSize: f.size };
+    const rec = await db.insert("report", { meta, file: { name: f.name, type: f.type || "", size: f.size, content } }, "已上傳", name);
+    if (MODE !== "cloud" && !lload().some(x => String(x.id) === String(rec.id)))
+      throw new Error("這台裝置的儲存空間不夠，請改用較小的檔案");
+    store.set("board-name:" + BOARD, name);
+    msg.className = "msg ok";
+    msg.textContent = MODE === "cloud" ? "✅ 已上傳到雲端資料庫，大家都看得到" : "✅ 已存在這支手機（還沒接雲端）";
+    ["#p-title", "#p-note"].forEach(s => $(s).value = ""); $("#p-file").value = "";
+    $("#p-fdept").value = ""; $("#p-fmonth").value = "";
+    await loadReports();
+  } catch (e) { msg.className = "msg bad"; msg.textContent = "上傳失敗：" + e.message; }
+  $("#p-send").disabled = false;
+};
+const b64bytes = dataUrl => { const s = atob(String(dataUrl).split(",")[1] || ""); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+const fileBlob = file => new Blob([b64bytes(file.content)], { type: file.type || "application/octet-stream" });
+function decodeText(bytes) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch (e) { try { return new TextDecoder("big5").decode(bytes); } catch (e2) { return new TextDecoder().decode(bytes); } }
+}
+function csvRows(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length && rows.length < 30; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true; else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; } else cell += c;
+  }
+  if ((cell || row.length) && rows.length < 30) { row.push(cell); rows.push(row); }
+  return rows;
+}
+let pvUrl = null;
+$("#p-list").onclick = async e => {
+  const pv = e.target.closest("[data-pv]"), dl = e.target.closest("[data-dl]"), del = e.target.closest("[data-delp]");
+  const id = (pv || dl || del || {}).dataset; if (!id) return;
+  const rid = id.pv || id.dl || id.delp, r = REPORTS.find(x => String(x.id) === String(rid)); if (!r) return;
+  const box = $("#p-preview");
+  if (del) {
+    if (!confirm("確定刪除「" + r.meta.title + "」？")) return;
+    try { await setReportStatus(r.id, "已刪除"); box.innerHTML = ""; await loadReports(); }
+    catch (err) { $("#p-msg").className = "msg bad"; $("#p-msg").textContent = "刪除失敗：" + err.message; }
+    return;
+  }
+  box.innerHTML = `<div class="pv">讀取檔案中…</div>`;
+  try {
+    const file = await getReportFile(r.id);
+    if (!file || !file.content) throw new Error("找不到檔案內容");
+    if (pvUrl) URL.revokeObjectURL(pvUrl);
+    pvUrl = URL.createObjectURL(fileBlob(file));
+    if (dl) {
+      const a = document.createElement("a"); a.href = pvUrl; a.download = file.name || "report"; document.body.appendChild(a); a.click(); a.remove();
+      box.innerHTML = ""; return;
+    }
+    const nm = String(file.name || "").toLowerCase(), tp = String(file.type || "");
+    let body;
+    if (tp.startsWith("image/")) body = `<img src="${pvUrl}" alt="${esc(file.name)}">`;
+    else if (tp === "application/pdf" || nm.endsWith(".pdf")) body = `<iframe src="${pvUrl}" title="${esc(file.name)}"></iframe>`;
+    else if (nm.endsWith(".csv") || nm.endsWith(".txt") || tp.startsWith("text/")) {
+      const text = decodeText(b64bytes(file.content));
+      body = nm.endsWith(".txt") ? `<pre style="white-space:pre-wrap;margin:0">${esc(text.slice(0, 5000))}</pre>`
+        : `<table>${csvRows(text).map(row => "<tr>" + row.map(c => `<td>${esc(c)}</td>`).join("") + "</tr>").join("")}</table><div class="hint">只顯示前 30 列</div>`;
+    } else body = `<div class="hint">這種檔案（${esc(file.name)}）不能直接預覽，請按「下載」用 Excel／Word 打開。</div>`;
+    box.innerHTML = `<div class="pv"><div class="pvh"><b>【${esc(r.meta.dept)}】${esc(r.meta.title)}</b><button class="sbtn" id="pv-close">關閉預覽</button></div>${body}</div>`;
+    $("#pv-close").onclick = () => { box.innerHTML = ""; };
+    box.scrollIntoView({ behavior: "smooth" });
+  } catch (err) { box.innerHTML = `<div class="pv" style="color:var(--red)">讀取失敗：${esc(err.message)}</div>`; }
+};
+
 /* ---------- 分頁 ---------- */
-const VIEWS = ["board", "input", "kpi"];
+const VIEWS = ["board", "input", "report", "kpi"];
 function setView(v, push) {
   view = VIEWS.includes(v) ? v : "board";
+  if (view === "report") loadReports();
   VIEWS.forEach(n => $("#view-" + n).hidden = n !== view);
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
   if (push) {
